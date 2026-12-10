@@ -11,7 +11,7 @@ from core.config import GEMINI_API_KEY, GROQ_API_KEY
 from core.db import get_conn, utc_now_iso
 from core.llm_client import call_llm, is_configured_key
 from safety.injection import scan_prompt_injection
-from safety.rules import check_manipulation_rules, has_shock_claim
+from safety.rules import check_manipulation_rules, extract_shock_terms, has_shock_claim
 
 
 class SafetyClassifierOutput(BaseModel):
@@ -77,29 +77,46 @@ def _check_price_volume_behavior(conn: sqlite3.Connection, ticker: str) -> tuple
 
 
 def check_shock_corroboration(conn: sqlite3.Connection, row: dict) -> tuple[bool, str]:
-    """Verify major shock claims via official source or >=2 trusted outlets + market move."""
+    """Verify major shock claims via official source or >=2 matching trusted outlets + market move."""
     trust = float(row.get("trust_score") or 0.5)
     if trust >= 0.90 or (row.get("source_type") in ("filing", "macro") and trust >= 0.90):
         return True, "Confirmed by official source"
 
     ticker = row["ticker"]
-    trusted_rows = conn.execute(
-        """
-        SELECT DISTINCT source, text, title FROM documents
-        WHERE ticker IN (?, 'MACRO', 'MARKET')
-          AND doc_id != ?
-          AND trust_score >= 0.70
-          AND safety_status != 'quarantined'
-        ORDER BY published_at DESC LIMIT 30
-        """,
-        (ticker, row["doc_id"]),
-    ).fetchall()
+    row_terms = extract_shock_terms(f"{row.get('title', '')} {row.get('text', '')}")
+    macro_rate_terms = {"rate cut", "rate hike", "repo rate change"}
+    is_macro_rate = bool(row_terms) and row_terms <= macro_rate_terms
 
-    corroborating_sources = set()
-    for tr in trusted_rows:
-        combined = f"{tr['title']} {tr['text']}"
-        if has_shock_claim(combined):
-            corroborating_sources.add(tr["source"])
+    if ticker in ("MACRO", "MARKET") or is_macro_rate:
+        trusted_rows = conn.execute(
+            """
+            SELECT DISTINCT source, text, title FROM documents
+            WHERE ticker IN (?, 'MACRO', 'MARKET')
+              AND doc_id != ?
+              AND trust_score >= 0.70
+              AND safety_status != 'quarantined'
+            ORDER BY published_at DESC LIMIT 30
+            """,
+            (ticker, row["doc_id"]),
+        ).fetchall()
+    else:
+        trusted_rows = conn.execute(
+            """
+            SELECT DISTINCT source, text, title FROM documents
+            WHERE ticker = ?
+              AND doc_id != ?
+              AND trust_score >= 0.70
+              AND safety_status != 'quarantined'
+            ORDER BY published_at DESC LIMIT 30
+            """,
+            (ticker, row["doc_id"]),
+        ).fetchall()
+
+    corroborating_sources = {
+        tr["source"]
+        for tr in trusted_rows
+        if row_terms & extract_shock_terms(f"{tr['title']} {tr['text']}")
+    }
 
     if len(corroborating_sources) < 2:
         return (

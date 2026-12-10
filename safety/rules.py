@@ -73,3 +73,26 @@ def check_manipulation_rules(
 
 def has_shock_claim(text: str) -> bool:
     return bool(SHOCK_KEYWORDS_RE.search(text or ""))
+
+
+_SHOCK_CANONICAL: dict[str, str] = {
+    "raided": "raid",
+    "resigned": "resignation",
+    "defaulted": "default",
+    "default on": "default",
+    "bankruptcy": "insolvency",
+    "delisting": "delist",
+    "arrested": "arrest",
+    "scam": "fraud",
+    "embezzlement": "fraud",
+}
+
+
+def extract_shock_terms(text: str) -> set[str]:
+    """Return normalized shock-event terms present in text."""
+    raw_terms = SHOCK_KEYWORDS_RE.findall(text or "")
+    out: set[str] = set()
+    for term in raw_terms:
+        low = " ".join(term.lower().split())
+        out.add(_SHOCK_CANONICAL.get(low, low))
+    return out
