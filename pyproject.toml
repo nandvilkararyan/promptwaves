@@ -1,0 +1,34 @@
+[project]
+name = "promptwaves"
+version = "1.0.0"
+description = "SignalDesk: autonomous, sourced, manipulation-resistant AI research desk for Indian NSE stocks."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = [".venv", "venv", "frontend", "data/chroma", "data/live_cache"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "S", "BLE", "SIM", "C4", "RET", "N", "C90", "ANN", "FURB", "RUF"]
+ignore = ["E501", "S101", "S608", "SIM108"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "BLE", "ANN"]
+"scripts/*" = ["S"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+check_untyped_defs = true
+disallow_untyped_defs = true
+warn_unused_ignores = true
+
+[tool.coverage.run]
+source = ["agents", "api", "core", "data", "portfolio", "quant", "safety"]
+omit = ["tests/*", "scripts/*"]

@@ -1,0 +1,17 @@
+.env
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.log
+.DS_Store
+Thumbs.db
+data/live_cache/
+data/research.db*
+data/chroma/
+frontend/node_modules/
+frontend/dist/
